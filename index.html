@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Infinite Cat Piano — Meowstein &amp; Sons</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2323182b'/%3E%3Cpath d='M14 26 L16 11 L26 20 Q32 18 38 20 L48 11 L50 26 Q54 33 52 42 Q49 52 32 52 Q15 52 12 42 Q10 33 14 26Z' fill='%23ff9f43'/%3E%3Ccircle cx='24' cy='33' r='3.2' fill='%231c1522'/%3E%3Ccircle cx='40' cy='33' r='3.2' fill='%231c1522'/%3E%3Cpolygon points='32,37 29,40 35,40' fill='%23ff6b81'/%3E%3Crect x='14' y='47' width='36' height='10' rx='2' fill='%23fff8ee'/%3E%3Crect x='22' y='47' width='4' height='6' fill='%231c1522'/%3E%3Crect x='30' y='47' width='4' height='6' fill='%231c1522'/%3E%3Crect x='38' y='47' width='4' height='6' fill='%231c1522'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg-deep: #15101c;
+      --bg-velvet: #24182e;
+      --wood-dark: #2a1814;
+      --wood-mid: #4a271d;
+      --wood-light: #6b3b2c;
+      --brass: #e7b85d;
+      --brass-dim: #9e7730;
+      --ivory: #fffaf0;
+      --ivory-pressed: #ffe5b4;
+      --ebony: #1c1921;
+      --ebony-top: #322d3a;
+      --accent: #ff7e5f;
+      --accent-2: #feb47b;
+      --mint: #4cd9a5;
+      --pink: #ff6b8b;
+      --text: #f9f2e7;
+      --muted: #b7a8c4;
+      --white-key-w: 52px;
+      --white-key-h: 210px;
+      --black-key-w: 32px;
+      --black-key-h: 130px;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background: radial-gradient(circle at 50% 15%, #342144 0%, var(--bg-velvet) 45%, var(--bg-deep) 100%);
+      color: var(--text);
+      font-family: 'Trebuchet MS', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    body.zoomies {
+      animation: discoBg 1.4s linear infinite;
+    }
+
+    @keyframes discoBg {
+      0% { background: radial-gradient(circle at 30% 20%, #521a4f 0%, #1d112b 60%, #100a17 100%); }
+      33% { background: radial-gradient(circle at 70% 25%, #17494d 0%, #1a152e 60%, #100a17 100%); }
+      66% { background: radial-gradient(circle at 50% 15%, #5c3a14 0%, #24142b 60%, #100a17 100%); }
+      100% { background: radial-gradient(circle at 30% 20%, #521a4f 0%, #1d112b 60%, #100a17 100%); }
+    }
+
+    .stage {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px 20px;
+      position: relative;
+    }
+
+    /* Ambient floating notes layer */
+    #fx-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      overflow: hidden;
+    }
+
+    .floating-fx {
+      position: fixed;
+      font-weight: 800;
+      pointer-events: none;
+      will-change: transform, opacity;
+      animation: floatUp 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    @keyframes floatUp {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, 0) scale(0.6) rotate(var(--rot, 0deg));
+      }
+      18% {
+        opacity: 1;
+        transform: translate(-50%, -18px) scale(1.1) rotate(var(--rot, 0deg));
+      }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--drift, 0px)), -120px) scale(0.95) rotate(calc(var(--rot, 0deg) * 1.8));
+      }
+    }
+
+    /* Top Control Bar */
+    .topbar {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--brass));
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      box-shadow: 0 4px 14px rgba(255, 126, 95, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .brand-badge:active {
+      transform: scale(0.92) rotate(-8deg);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.1rem, 2.5vw, 1.55rem);
+      letter-spacing: 0.02em;
+      background: linear-gradient(90deg, #fff4de, var(--brass));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .quick-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-stat {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(8px);
+    }
+
+    .pill-stat strong {
+      color: var(--brass);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .btn:active {
+      transform: translateY(1px) scale(0.97);
+    }
+
+    .btn.active {
+      background: linear-gradient(135deg, var(--accent), #e85d75);
+      border-color: rgba(255, 255, 255, 0.4);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(255, 107, 139, 0.35);
+    }
+
+    .btn.recording {
+      background: #e63946;
+      border-color: #ff99a1;
+      animation: recPulse 0.9s infinite alternate;
+    }
+
+    @keyframes recPulse {
+      from { box-shadow: 0 0 6px rgba(230, 57, 70, 0.6); }
+      to { box-shadow: 0 0 18px rgba(255, 107, 139, 0.95); }
+    }
+
+    /* Main Piano Cabinet */
+    .piano-cabinet {
+      width: 100%;
+      max-width: 1080px;
+      margin: auto;
+      background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood-mid) 16%, var(--wood-dark) 100%);
+      border-radius: 24px 24px 18px 18px;
+      padding: 16px 18px 20px;
+      box-shadow:
+        0 28px 65px rgba(0, 0, 0, 0.65),
+        inset 0 2px 2px rgba(255, 224, 180, 0.25),
+        inset 0 -6px 14px rgba(0, 0, 0, 0.6);
+      border: 2px solid #7f4936;
+      position: relative;
+      z-index: 5;
+    }
+
+    /* Laser dot easter egg */
+    .laser-dot {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff 10%, #ff2a4b 45%, rgba(255, 42, 75, 0) 75%);
+      box-shadow: 0 0 14px 4px rgba(255, 42, 75, 0.85);
+      pointer-events: auto;
+      cursor: pointer;
+      z-index: 30;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .laser-dot.visible {
+      opacity: 1;
+    }
+
+    /* Music Stand / Controls Deck */
+    .deck {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(180deg, rgba(16, 10, 18, 0.72), rgba(22, 13, 24, 0.88));
+      border: 1px solid rgba(231, 184, 93, 0.28);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      position: relative;
+    }
+
+    .deck-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .deck-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--brass);
+      margin-right: 4px;
+      font-weight: 800;
+    }
+
+    .voice-btn {
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f3e9dd;
+      cursor: pointer;
+      font-weight: 700;
+      transition: all 0.14s ease;
+    }
+
+    .voice-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .voice-btn.active {
+      background: linear-gradient(135deg, var(--brass), #d49635);
+      color: #1f130d;
+      border-color: #ffe3a3;
+      box-shadow: 0 3px 12px rgba(231, 184, 93, 0.35);
+    }
+
+    .tuna-can {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #3c4858, #242b35);
+      border: 1px solid #7f8fa6;
+      color: #dfe6e9;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+    }
+
+    .tuna-can:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 12px rgba(116, 185, 255, 0.35);
+    }
+
+    .tuna-can.unlocked {
+      background: linear-gradient(135deg, #ff6b8b, #feca57);
+      color: #21101b;
+      border-color: #fff;
+      box-shadow: 0 0 18px rgba(254, 202, 87, 0.7);
+    }
+
+    /* Nameplate */
+    .nameplate-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      padding: 0 6px;
+    }
+
+    .brass-plate {
+      margin: 0 auto;
+      padding: 3px 14px;
+      background: linear-gradient(90deg, #8b6523, #f3ce7a, #9e752c);
+      color: #26160a;
+      font-size: 0.68rem;
+      font-weight: 900;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      border-radius: 4px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Cat Choir Stage above the keys */
+    .cat-choir-row {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 6px;
+      align-items: end;
+      padding: 8px 8px 0;
+      height: 118px;
+      background: linear-gradient(180deg, rgba(16, 9, 20, 0.45) 0%, rgba(16, 9, 20, 0.85) 100%);
+      border-radius: 14px 14px 0 0;
+      border: 1px solid rgba(255, 215, 160, 0.15);
+      border-bottom: 4px solid #160c0e;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .cat-stage-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .cat-svg {
+      width: 84px;
+      max-width: 100%;
+      height: 98px;
+      transform-origin: bottom center;
+      transition: transform 0.08s cubic-bezier(0.34, 1.56, 0.64, 1);
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+    }
+
+    .cat-stage-slot.singing .cat-svg {
+      transform: translateY(-10px) scale(1.09, 1.12);
+    }
+
+    .cat-stage-slot.singing .cat-mouth-closed {
+      opacity: 0;
+    }
+
+    .cat-stage-slot.singing .cat-mouth-open {
+      opacity: 1;
+    }
+
+    .cat-mouth-open {
+      opacity: 0;
+      transition: opacity 0.06s ease;
+    }
+
+    .cat-stage-slot.singing .cat-eye-normal {
+      transform: scaleY(1.22);
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .cat-sunglasses {
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    body.zoomies .cat-sunglasses {
+      opacity: 1;
+    }
+
+    .cat-ear {
+      transition: transform 0.1s ease;
+      transform-box: fill-box;
+      transform-origin: bottom center;
+    }
+
+    .cat-stage-slot.singing .cat-ear-left {
+      transform: rotate(-10deg);
+    }
+
+    .cat-stage-slot.singing .cat-ear-right {
+      transform: rotate(10deg);
+    }
+
+    /* Piano Keyboard Container */
+    .keyboard-scroll {
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      background: #140c10;
+      padding: 8px 10px 14px;
+      border-radius: 0 0 14px 14px;
+      box-shadow: inset 0 8px 18px rgba(0, 0, 0, 0.7);
+      scrollbar-width: thin;
+      scrollbar-color: var(--brass-dim) #1b1116;
+    }
+
+    .keyboard {
+      position: relative;
+      height: var(--white-key-h);
+      margin: 0 auto;
+      touch-action: none;
+    }
+
+    .key-white {
+      position: absolute;
+      top: 0;
+      height: var(--white-key-h);
+      width: calc(var(--white-key-w) - 2px);
+      background: linear-gradient(180deg, #f3ede2 0%, var(--ivory) 15%, #f7efe2 88%, #dfd3c0 100%);
+      border: 1px solid #bfb19d;
+      border-top: none;
+      border-radius: 0 0 9px 9px;
+      box-shadow:
+        0 6px 0 #b7a892,
+        0 8px 14px rgba(0, 0, 0, 0.45),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.08);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 10px;
+      transition: transform 0.05s ease, background 0.06s ease, box-shadow 0.05s ease;
+      z-index: 1;
+    }
+
+    .key-white:hover {
+      background: linear-gradient(180deg, #fffdf9 0%, #fff7ea 90%, #ebd9c0 100%);
+    }
+
+    .key-white.active {
+      transform: translateY(4px);
+      background: linear-gradient(180deg, #ffe7c2 0%, var(--ivory-pressed) 80%, #f5c882 100%);
+      box-shadow:
+        0 2px 0 #9f8a6e,
+        0 3px 6px rgba(0, 0, 0, 0.4),
+        inset 0 0 14px rgba(255, 136, 75, 0.45);
+    }
+
+    .key-black {
+      position: absolute;
+      top: 0;
+      width: var(--black-key-w);
+      height: var(--black-key-h);
+      background: linear-gradient(180deg, var(--ebony-top) 0%, var(--ebony) 68%, #0e0c12 100%);
+      border: 1px solid #09080c;
+      border-top: none;
+      border-radius: 0 0 7px 7px;
+      box-shadow:
+        0 6px 0 #0a080d,
+        0 8px 14px rgba(0, 0, 0, 0.65),
+        inset 0 2px 3px rgba(255, 255, 255, 0.16);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 9px;
+      transition: transform 0.05s ease, background 0.06s ease, box-shadow 0.05s ease;
+      z-index: 3;
+    }
+
+    .key-black:hover {
+      background: linear-gradient(180deg, #433d4e 0%, #241f2b 75%, #110e16 100%);
+    }
+
+    .key-black.active {
+      transform: translateY(4px);
+      background: linear-gradient(180deg, #ff7e5f 0%, #c84b5b 85%, #8f2d42 100%);
+      box-shadow:
+        0 2px 0 #260d14,
+        0 3px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .key-note {
+      font-size: 0.66rem;
+      font-weight: 800;
+      color: #8f7e6a;
+      pointer-events: none;
+    }
+
+    .key-black .key-note {
+      color: #9b8ca8;
+      font-size: 0.56rem;
+    }
+
+    .key-black.active .key-note {
+      color: #fff;
+    }
+
+    .key-kbd {
+      margin-top: 3px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      width: 22px;
+      height: 20px;
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      background: rgba(52, 36, 28, 0.1);
+      color: #4d392e;
+      pointer-events: none;
+    }
+
+    .key-black .key-kbd {
+      background: rgba(255, 255, 255, 0.12);
+      color: #eee2ff;
+      width: 20px;
+      height: 18px;
+      font-size: 0.64rem;
+    }
+
+    .paw-stamp {
+      position: absolute;
+      top: 18px;
+      font-size: 0.8rem;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      pointer-events: none;
+    }
+
+    .key-white.active .paw-stamp,
+    .key-black.active .paw-stamp {
+      opacity: 0.9;
+      transform: scale(1.1);
+    }
+
+    /* Bottom Concertos & Sliders Bar */
+    .bottom-bar {
+      width: 100%;
+      max-width: 1080px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      z-index: 10;
+    }
+
+    .song-rack {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .slider-wrap input[type="range"] {
+      width: 72px;
+      accent-color: var(--brass);
+      cursor: pointer;
+    }
+
+    .toast-banner {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(24, 15, 32, 0.94);
+      border: 1px solid var(--brass);
+      color: #fff6e5;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 60;
+      white-space: nowrap;
+    }
+
+    .toast-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 760px) {
+      :root {
+        --white-key-w: 48px;
+        --white-key-h: 185px;
+        --black-key-w: 30px;
+        --black-key-h: 112px;
+      }
+
+      .stage {
+        padding: 10px 8px 16px;
+      }
+
+      .piano-cabinet {
+        padding: 12px 10px 14px;
+        border-radius: 18px;
+      }
+
+      .cat-choir-row {
+        height: 92px;
+        gap: 2px;
+      }
+
+      .cat-svg {
+        height: 80px;
+      }
+
+      .deck {
+        padding: 8px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="fx-layer" aria-hidden="true"></div>
+
+  <main class="stage">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" id="logoCat" title="Boop the Maestro Cat!">🎹</div>
+        <div>
+          <h1>Infinite Cat Piano</h1>
+          <div class="brand-sub">Meowstein &amp; Sons • Procedural Web Audio Formant Choir</div>
+        </div>
+      </div>
+
+      <div class="quick-stats">
+        <div class="pill-stat">🐾 Meows: <strong id="meowCount">0</strong></div>
+        <div class="pill-stat">🎼 Octave: <strong id="octaveDisplay">4</strong>
+          <button class="btn" id="octDownBtn" style="padding:2px 7px;font-size:0.75rem" title="Octave Down (Z)">−</button>
+          <button class="btn" id="octUpBtn" style="padding:2px 7px;font-size:0.75rem" title="Octave Up (X)">+</button>
+        </div>
+        <button class="btn" id="recordBtn" title="Record &amp; Loop your Meow Concerto">⏺ Record</button>
+        <button class="btn" id="loopBtn" disabled title="Play/Stop Recorded Loop">🔁 Loop</button>
+        <button class="btn" id="chaosBtn" title="Unleash Catnip Chaos">⚡ Catnip Chaos</button>
+      </div>
+    </header>
+
+    <!-- Grand Cat Piano Cabinet -->
+    <section class="piano-cabinet" id="pianoCabinet" aria-label="Infinite Cat Piano">
+      <div class="laser-dot" id="laserDot" title="Catch the laser dot!"></div>
+
+      <!-- Voice & Articulation Deck -->
+      <div class="deck">
+        <div class="deck-group" role="group" aria-label="Cat Voices">
+          <span class="deck-label">Breed</span>
+          <button class="voice-btn active" data-voice="tabby">🐱 Classic Tabby</button>
+          <button class="voice-btn" data-voice="siamese">🎭 Opera Siamese</button>
+          <button class="voice-btn" data-voice="purr">🛋️ Sleepy Purr</button>
+          <button class="voice-btn" data-voice="kitten">🍼 Tiny Kitten</button>
+          <button class="voice-btn" data-voice="choir">🎶 Cat Choir</button>
+        </div>
+
+        <div class="deck-group">
+          <span class="deck-label">Tail</span>
+          <button class="voice-btn" data-sustain="short">Short</button>
+          <button class="voice-btn active" data-sustain="normal">Meow</button>
+          <button class="voice-btn" data-sustain="drama">Drama</button>
+          <button class="tuna-can" id="tunaBtn" title="Click 5x or type M-E-O-W for a secret!">🐟 Tuna Can <span id="tunaHits"></span></button>
+        </div>
+      </div>
+
+      <div class="nameplate-row">
+        <div class="brass-plate">MEOWSTEIN &amp; SONS • GRAND FORMANT PIANO</div>
+      </div>
+
+      <!-- Animated Cat Choir Above the Keys -->
+      <div class="cat-choir-row" id="catChoir" aria-hidden="true"></div>
+
+      <!-- Tactile 2-Octave Piano Keyboard -->
+      <div class="keyboard-scroll" id="keyboardScroll">
+        <div class="keyboard" id="keyboard"></div>
+      </div>
+    </section>
+
+    <!-- Bottom Concerto Presets & Audio FX -->
+    <footer class="bottom-bar">
+      <div class="song-rack">
+        <span class="deck-label">Concertos</span>
+        <button class="btn song-btn" data-song="furelise">🎼 Furr Elise</button>
+        <button class="btn song-btn" data-song="chopsticks">🥢 Catnip Sticks</button>
+        <button class="btn song-btn" data-song="fifth">🎻 Meowthoven's 5th</button>
+        <button class="btn song-btn" data-song="nyan">🌈 Purr Waltz</button>
+        <button class="btn" id="stopSongBtn" style="display:none">⏹ Stop</button>
+      </div>
+
+      <div class="deck-group">
+        <label class="slider-wrap">
+          <span>Hall Reverb</span>
+          <input type="range" id="reverbSlider" min="0" max="1" step="0.05" value="0.35" />
+        </label>
+        <label class="slider-wrap">
+          <span>Vibrato</span>
+          <input type="range" id="vibratoSlider" min="0" max="1" step="0.05" value="0.35" />
+        </label>
+        <button class="btn" id="labelsToggleBtn" title="Toggle Key Labels">⌨️ Labels</button>
+      </div>
+    </footer>
+  </main>
+
+  <div class="toast-banner" id="toastBanner"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. PIANO KEY DEFINITIONS (2 Full Octaves + Top C = 25 keys)
+      // =========================================================================
+      const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const KBD_MAP = {
+        // Lower octave white & black keys
+        'a': 0,  'w': 1,  's': 2,  'e': 3,  'd': 4,
+        'f': 5,  't': 6,  'g': 7,  'y': 8,  'h': 9,  'u': 10, 'j': 11,
+        // Upper octave white & black keys
+        'k': 12, 'o': 13, 'l': 14, 'p': 15, ';': 16,
+        "'": 17, ']': 18, '\\': 19
+      };
+
+      const INDEX_TO_KBD = {};
+      for (const [k, idx] of Object.entries(KBD_MAP)) {
+        if (!INDEX_TO_KBD[idx]) INDEX_TO_KBD[idx] = k.toUpperCase();
+      }
+
+      const TOTAL_KEYS = 25; // C..C..C (indices 0..24)
+      const KEYS = [];
+      let whiteIndexCounter = 0;
+
+      for (let i = 0; i < TOTAL_KEYS; i++) {
+        const semitone = i % 12;
+        const octaveOffset = Math.floor(i / 12);
+        const name = NOTE_NAMES[semitone];
+        const isBlack = name.includes('#');
+        KEYS.push({
+          index: i,
+          semitone,
+          octaveOffset,
+          name,
+          isBlack,
+          whitePos: isBlack ? whiteIndexCounter - 1 : whiteIndexCounter,
+          kbd: INDEX_TO_KBD[i] || ''
+        });
+        if (!isBlack) whiteIndexCounter++;
+      }
+
+      // =========================================================================
+      // 2. ILLUSTRATED CARTOON CAT CHOIR (8 expressive breeds above the keys)
+      // =========================================================================
+      const CAT_PALETTES = [
+        { name: 'Marmalade', body: '#ff9f43', belly: '#ffeaa7', stripe: '#d35400', nose: '#ff6b81', earIn: '#ffb8b8' },
+        { name: 'Tuxedo',    body: '#2c2c38', belly: '#f7f1e3', stripe: '#1a1a24', nose: '#ff7979', earIn: '#f8a5c2' },
+        { name: 'Siamese',   body: '#f3e5cc', belly: '#fff7ea', stripe: '#5d4037', nose: '#e17055', earIn: '#d9a79c', mask: '#5d4037' },
+        { name: 'Calico',    body: '#fff5e6', belly: '#ffffff', stripe: '#e67e22', nose: '#ff6b81', earIn: '#ffb8b8', spot2: '#342c38' },
+        { name: 'Void',      body: '#1b1824', belly: '#2d283b', stripe: '#110f17', nose: '#ff7675', earIn: '#6c5ce7' },
+        { name: 'BlueChonk', body: '#7f8fa6', belly: '#dcdde1', stripe: '#576574', nose: '#ff85a2', earIn: '#f3a683' },
+        { name: 'Strawberry',body: '#ffbe76', belly: '#fff4e6', stripe: '#e58e26', nose: '#ff6b81', earIn: '#ffcccc' },
+        { name: 'Maestro',   body: '#dfe4ea', belly: '#ffffff', stripe: '#a4b0be', nose: '#ff6b81', earIn: '#ffcccc', bowtie: true }
+      ];
+
+      const catChoirEl = document.getElementById('catChoir');
+      const catSlots = [];
+
+      function buildCatSVG(palette, idx) {
+        const maskEl = palette.mask
+          ? `<ellipse cx="50" cy="60" rx="22" ry="15" fill="${palette.mask}" opacity="0.88"/>`
+          : '';
+        const spotEl = palette.spot2
+          ? `<circle cx="30" cy="46" r="10" fill="${palette.spot2}" opacity="0.9"/><circle cx="70" cy="66" r="8" fill="${palette.stripe}" opacity="0.9"/>`
+          : `<path d="M44 33 L47 42 M50 32 L50 43 M56 33 L53 42" stroke="${palette.stripe}" stroke-width="2.6" stroke-linecap="round" opacity="0.75"/>`;
+        const bowtieEl = palette.bowtie
+          ? `<polygon points="50,86 40,81 40,91" fill="#ff4757"/><polygon points="50,86 60,81 60,91" fill="#ff4757"/><circle cx="50" cy="86" r="2.6" fill="#ffd32a"/>`
+          : '';
+
+        return `
+          <svg class="cat-svg" viewBox="0 0 100 100" data-cat-idx="${idx}">
+            <!-- Body -->
+            <path d="M22 100 Q22 74 50 74 Q78 74 78 100 Z" fill="${palette.body}"/>
+            <ellipse cx="50" cy="92" rx="16" ry="13" fill="${palette.belly}"/>
+            <!-- Left & Right Ears -->
+            <g class="cat-ear cat-ear-left">
+              <polygon points="22,42 19,12 41,29" fill="${palette.body}"/>
+              <polygon points="24,38 22,19 37,30" fill="${palette.earIn}"/>
+            </g>
+            <g class="cat-ear cat-ear-right">
+              <polygon points="78,42 81,12 59,29" fill="${palette.body}"/>
+              <polygon points="76,38 78,19 63,30" fill="${palette.earIn}"/>
+            </g>
+            <!-- Head -->
+            <ellipse cx="50" cy="54" rx="30" ry="25" fill="${palette.body}"/>
+            ${spotEl}
+            ${maskEl}
+            <!-- Cheeks -->
+            <ellipse cx="32" cy="61" rx="5.5" ry="3.2" fill="#ff7675" opacity="0.35"/>
+            <ellipse cx="68" cy="61" rx="5.5" ry="3.2" fill="#ff7675" opacity="0.35"/>
+            <!-- Eyes -->
+            <g class="cat-eye-normal">
+              <circle cx="38" cy="51" r="6.2" fill="#fffdf5"/>
+              <circle cx="62" cy="51" r="6.2" fill="#fffdf5"/>
+              <circle class="cat-pupil" cx="38" cy="51" r="3.4" fill="#17121c"/>
+              <circle class="cat-pupil" cx="62" cy="51" r="3.4" fill="#17121c"/>
+              <circle cx="39.5" cy="49.5" r="1.2" fill="#fff"/>
+              <circle cx="63.5" cy="49.5" r="1.2" fill="#fff"/>
+            </g>
+            <!-- Secret Zoomies Sunglasses -->
+            <g class="cat-sunglasses">
+              <rect x="27" y="45" width="19" height="11" rx="3" fill="#120f17" stroke="#feca57" stroke-width="1.6"/>
+              <rect x="54" y="45" width="19" height="11" rx="3" fill="#120f17" stroke="#feca57" stroke-width="1.6"/>
+              <line x1="46" y1="49" x2="54" y2="49" stroke="#feca57" stroke-width="1.8"/>
+            </g>
+            <!-- Nose -->
+            <polygon points="50,57 46.5,61 53.5,61" fill="${palette.nose}"/>
+            <!-- Closed Mouth -->
+            <path class="cat-mouth-closed" d="M44 64 Q47 67 50 63 Q53 67 56 64" fill="none" stroke="#2d1e24" stroke-width="2" stroke-linecap="round"/>
+            <!-- Singing Open Mouth -->
+            <ellipse class="cat-mouth-open" cx="50" cy="67" rx="6.8" ry="8" fill="#541222" stroke="#2d1e24" stroke-width="1.6"/>
+            <ellipse class="cat-mouth-open" cx="50" cy="71" rx="4.2" ry="3.2" fill="#ff6b81"/>
+            <!-- Whiskers -->
+            <g stroke="#fff9ef" stroke-width="1.3" stroke-linecap="round" opacity="0.72">
+              <line x1="14" y1="56" x2="29" y2="58"/>
+              <line x1="13" y1="62" x2="29" y2="62"/>
+              <line x1="86" y1="56" x2="71" y2="58"/>
+              <line x1="87" y1="62" x2="71" y2="62"/>
+            </g>
+            ${bowtieEl}
+          </svg>
+        `;
+      }
+
+      CAT_PALETTES.forEach((palette, idx) => {
+        const slot = document.createElement('div');
+        slot.className = 'cat-stage-slot';
+        slot.innerHTML = buildCatSVG(palette, idx);
+        slot.title = `${palette.name} — Click to pet / meow!`;
+        slot.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          const keyIdx = Math.min(TOTAL_KEYS - 1, idx * 3);
+          triggerKeyDown(keyIdx, `cat-${idx}`);
+          setTimeout(() => triggerKeyUp(`cat-${idx}`), 260);
+        });
+        catChoirEl.appendChild(slot);
+        catSlots.push({
+          el: slot,
+          pupils: slot.querySelectorAll('.cat-pupil'),
+          singCount: 0
+        });
+      });
+
+      // =========================================================================
+      // 3. BUILD PIANO DOM
+      // =========================================================================
+      const keyboardEl = document.getElementById('keyboard');
+      const keyElements = new Map(); // keyIndex -> DOM element
+
+      function layoutKeyboard() {
+        const isSmall = window.innerWidth <= 760;
+        const whiteW = isSmall ? 48 : 52;
+        const blackW = isSmall ? 30 : 32;
+        const totalWhites = 15; // C4..C6
+        keyboardEl.style.width = `${totalWhites * whiteW}px`;
+
+        KEYS.forEach((k) => {
+          const el = keyElements.get(k.index);
+          if (!el) return;
+          if (k.isBlack) {
+            el.style.left = `${(k.whitePos + 1) * whiteW - blackW / 2}px`;
+          } else {
+            el.style.left = `${k.whitePos * whiteW}px`;
+          }
+        });
+      }
+
+      KEYS.forEach((k) => {
+        const el = document.createElement('div');
+        el.className = k.isBlack ? 'key-black' : 'key-white';
+        el.dataset.keyIndex = String(k.index);
+        el.innerHTML = `
+          <span class="paw-stamp">🐾</span>
+          <span class="key-note">${k.name}</span>
+          ${k.kbd ? `<span class="key-kbd">${k.kbd}</span>` : ''}
+        `;
+        keyboardEl.appendChild(el);
+        keyElements.set(k.index, el);
+      });
+
+      layoutKeyboard();
+      window.addEventListener('resize', layoutKeyboard);
+
+      // =========================================================================
+      // 4. PROCEDURAL WEB AUDIO CAT FORMANT SYNTHESIS ENGINE
+      // =========================================================================
+      let audioCtx = null;
+      let masterGain = null;
+      let dryGain = null;
+      let wetGain = null;
+      let convolver = null;
+      let compressor = null;
+      let noiseBuffer = null;
+
+      const state = {
+        voice: 'tabby',     // tabby | siamese | purr | kitten | choir
+        sustain: 'normal',  // short | normal | drama
+        octave: 4,
+        reverb: 0.35,
+        vibrato: 0.35,
+        showLabels: true,
+        meowCount: 0,
+        zoomies: false,
+        tunaClicks: 0,
+        secretBuffer: ''
+      };
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new Ctx();
+
+          compressor = audioCtx.createDynamicsCompressor();
+          compressor.threshold.setValueAtTime(-16, audioCtx.currentTime);
+          compressor.knee.setValueAtTime(18, audioCtx.currentTime);
+          compressor.ratio.setValueAtTime(6, audioCtx.currentTime);
+          compressor.attack.setValueAtTime(0.004, audioCtx.currentTime);
+          compressor.release.setValueAtTime(0.18, audioCtx.currentTime);
+
+          masterGain = audioCtx.createGain();
+          masterGain.gain.setValueAtTime(0.78, audioCtx.currentTime);
+
+          dryGain = audioCtx.createGain();
+          wetGain = audioCtx.createGain();
+          dryGain.gain.setValueAtTime(1 - state.reverb * 0.45, audioCtx.currentTime);
+          wetGain.gain.setValueAtTime(state.reverb * 0.75, audioCtx.currentTime);
+
+          convolver = audioCtx.createConvolver();
+          convolver.buffer = createImpulseResponse(audioCtx, 1.4, 2.8);
+
+          noiseBuffer = createNoiseBuffer(audioCtx, 2.0);
+
+          dryGain.connect(compressor);
+          wetGain.connect(convolver);
+          convolver.connect(compressor);
+          compressor.connect(masterGain);
+          masterGain.connect(audioCtx.destination);
+        }
+
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      function createImpulseResponse(ctx, duration, decay) {
+        const length = Math.floor(ctx.sampleRate * duration);
+        const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = impulse.getChannelData(ch);
+          for (let i = 0; i < length; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+          }
+        }
+        return impulse;
+      }
+
+      function createNoiseBuffer(ctx, duration) {
+        const length = Math.floor(ctx.sampleRate * duration);
+        const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99765 * b0 + white * 0.0990460;
+          b1 = 0.96300 * b1 + white * 0.2965164;
+          b2 = 0.57000 * b2 + white * 1.0526913;
+          data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.14;
+        }
+        return buf;
+      }
+
+      function keyToFreq(keyIndex, octaveOffset = 0) {
+        const midi = (state.octave + octaveOffset + 1) * 12 + keyIndex;
+        return 440 * Math.pow(2, (midi - 69) / 12);
+      }
+
+      const SUSTAIN_DUR = {
+        short:  { attack: 0.025, hold: 0.12, release: 0.14 },
+        normal: { attack: 0.045, hold: 0.28, release: 0.26 },
+        drama:  { attack: 0.075, hold: 0.62, release: 0.48 }
+      };
+
+      // Synthesize a single cat voice for a note; returns stopHandle()
+      function spawnCatVoice(freq, voiceType, gainScale = 1.0) {
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const env = SUSTAIN_DUR[state.sustain];
+
+        // Voice-specific character
+        const isKitten = voiceType === 'kitten';
+        const isSiamese = voiceType === 'siamese';
+        const isPurr = voiceType === 'purr';
+
+        const pitchMul = isKitten ? 2.0 : isPurr ? 0.5 : 1.0;
+        const targetFreq = Math.min(2400, Math.max(55, freq * pitchMul));
+
+        const voiceGain = audioCtx.createGain();
+        voiceGain.gain.setValueAtTime(0.0001, now);
+        voiceGain.gain.exponentialRampToValueAtTime(0.36 * gainScale, now + env.attack);
+
+        voiceGain.connect(dryGain);
+        voiceGain.connect(wetGain);
+
+        const nodesToStop = [];
+
+        if (isPurr) {
+          // Sleepy Chonk Purr: Low oscillator + 26Hz amplitude flutter + warm rumble noise
+          const osc = audioCtx.createOscillator();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(targetFreq, now);
+
+          const oscSub = audioCtx.createOscillator();
+          oscSub.type = 'sawtooth';
+          oscSub.frequency.setValueAtTime(targetFreq * 0.5, now);
+
+          const lp = audioCtx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(340, now);
+          lp.Q.setValueAtTime(3.5, now);
+
+          // 26 Hz purr pulse LFO modulating filter & amplitude
+          const purrLfo = audioCtx.createOscillator();
+          purrLfo.frequency.setValueAtTime(25 + Math.random() * 3, now);
+          const purrDepth = audioCtx.createGain();
+          purrDepth.gain.setValueAtTime(160, now);
+          purrLfo.connect(purrDepth);
+          purrDepth.connect(lp.frequency);
+
+          const purrAmpLfo = audioCtx.createGain();
+          purrAmpLfo.gain.setValueAtTime(0.28, now);
+          const purrModGain = audioCtx.createGain();
+          purrModGain.gain.setValueAtTime(0.72, now);
+          purrLfo.connect(purrAmpLfo);
+          purrAmpLfo.connect(purrModGain.gain);
+
+          // Breath rumble
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = noiseBuffer;
+          noise.loop = true;
+          const nFilter = audioCtx.createBiquadFilter();
+          nFilter.type = 'bandpass';
+          nFilter.frequency.setValueAtTime(180, now);
+          nFilter.Q.setValueAtTime(1.8, now);
+          const nGain = audioCtx.createGain();
+          nGain.gain.setValueAtTime(0.45, now);
+
+          osc.connect(lp);
+          oscSub.connect(lp);
+          noise.connect(nFilter);
+          nFilter.connect(nGain);
+          nGain.connect(lp);
+
+          lp.connect(purrModGain);
+          purrModGain.connect(voiceGain);
+
+          osc.start(now);
+          oscSub.start(now);
+          purrLfo.start(now);
+          noise.start(now);
+
+          nodesToStop.push(osc, oscSub, purrLfo, noise);
+        } else {
+          // Glottal Cat Meow / Yowl / Kitten synthesis via dual parallel Formant Filters
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          osc1.type = 'sawtooth';
+          osc2.type = isKitten ? 'triangle' : 'sawtooth';
+          osc2.detune.setValueAtTime(isSiamese ? 11 : 6, now);
+
+          // Pitch glide envelope ("m-eee-aa-oww")
+          const startPitch = isKitten ? targetFreq * 0.78 : isSiamese ? targetFreq * 0.82 : targetFreq * 0.87;
+          const peakPitch = isKitten ? targetFreq * 1.12 : isSiamese ? targetFreq * 1.08 : targetFreq * 1.03;
+          const glideTime = isKitten ? 0.06 : isSiamese ? 0.14 : 0.09;
+
+          osc1.frequency.setValueAtTime(startPitch, now);
+          osc1.frequency.exponentialRampToValueAtTime(peakPitch, now + glideTime);
+          osc1.frequency.exponentialRampToValueAtTime(targetFreq, now + glideTime + 0.08);
+
+          osc2.frequency.setValueAtTime(startPitch, now);
+          osc2.frequency.exponentialRampToValueAtTime(peakPitch, now + glideTime);
+          osc2.frequency.exponentialRampToValueAtTime(targetFreq, now + glideTime + 0.08);
+
+          // Vibrato LFO
+          const vibAmount = state.vibrato * (isSiamese ? 26 : 12);
+          if (vibAmount > 0.5) {
+            const vib = audioCtx.createOscillator();
+            vib.frequency.setValueAtTime(isSiamese ? 6.6 : 5.4, now);
+            const vibGain = audioCtx.createGain();
+            vibGain.gain.setValueAtTime(0, now);
+            vibGain.gain.linearRampToValueAtTime(vibAmount, now + 0.12);
+            vib.connect(vibGain);
+            vibGain.connect(osc1.frequency);
+            vibGain.connect(osc2.frequency);
+            vib.start(now);
+            nodesToStop.push(vib);
+          }
+
+          // Formant Filters F1 (jaw openness) & F2 (tongue front/back: ee -> aa -> ow)
+          const f1 = audioCtx.createBiquadFilter();
+          f1.type = 'bandpass';
+          f1.Q.setValueAtTime(isSiamese ? 5.2 : 4.0, now);
+
+          const f2 = audioCtx.createBiquadFilter();
+          f2.type = 'bandpass';
+          f2.Q.setValueAtTime(isSiamese ? 6.2 : 4.8, now);
+
+          const f1Start = isKitten ? 750 : 480;
+          const f1Peak  = isKitten ? 1280 : isSiamese ? 1050 : 920;
+          const f1End   = isKitten ? 920 : 540;
+
+          const f2Start = isKitten ? 2600 : 2100;
+          const f2Peak  = isKitten ? 2100 : 1550;
+          const f2End   = isKitten ? 1650 : 1020;
+
+          const vowelSweep = env.attack + env.hold * 0.7;
+          f1.frequency.setValueAtTime(f1Start, now);
+          f1.frequency.exponentialRampToValueAtTime(f1Peak, now + env.attack + 0.05);
+          f1.frequency.exponentialRampToValueAtTime(f1End, now + vowelSweep + env.release);
+
+          f2.frequency.setValueAtTime(f2Start, now);
+          f2.frequency.exponentialRampToValueAtTime(f2Peak, now + env.attack + 0.06);
+          f2.frequency.exponentialRampToValueAtTime(f2End, now + vowelSweep + env.release);
+
+          const f1Gain = audioCtx.createGain();
+          f1Gain.gain.setValueAtTime(0.85, now);
+          const f2Gain = audioCtx.createGain();
+          f2Gain.gain.setValueAtTime(0.55, now);
+
+          // Tiny breathy consonant onset ("m/h")
+          const breath = audioCtx.createBufferSource();
+          breath.buffer = noiseBuffer;
+          const breathFilter = audioCtx.createBiquadFilter();
+          breathFilter.type = 'bandpass';
+          breathFilter.frequency.setValueAtTime(2400, now);
+          const breathGain = audioCtx.createGain();
+          breathGain.gain.setValueAtTime(0.18, now);
+          breathGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+          breath.connect(breathFilter);
+          breathFilter.connect(breathGain);
+          breathGain.connect(voiceGain);
+
+          const oscMix = audioCtx.createGain();
+          oscMix.gain.setValueAtTime(0.65, now);
+
+          osc1.connect(oscMix);
+          osc2.connect(oscMix);
+          oscMix.connect(f1);
+          oscMix.connect(f2);
+          f1.connect(f1Gain);
+          f2.connect(f2Gain);
+          f1Gain.connect(voiceGain);
+          f2Gain.connect(voiceGain);
+
+          osc1.start(now);
+          osc2.start(now);
+          breath.start(now);
+          breath.stop(now + 0.08);
+          nodesToStop.push(osc1, osc2);
+        }
+
+        let stopped = false;
+        function stopVoice() {
+          if (stopped) return;
+          stopped = true;
+          const t = audioCtx.currentTime;
+          voiceGain.gain.cancelScheduledValues(t);
+          voiceGain.gain.setValueAtTime(Math.max(0.001, voiceGain.gain.value), t);
+          voiceGain.gain.exponentialRampToValueAtTime(0.0001, t + env.release);
+          setTimeout(() => {
+            nodesToStop.forEach((n) => {
+              try { n.stop(); } catch (_) {}
+            });
+            try { voiceGain.disconnect(); } catch (_) {}
+          }, env.release * 1000 + 80);
+        }
+
+        // Auto-release safety for percussive / song playback if key isn't held indefinitely
+        const maxHoldTimer = setTimeout(stopVoice, (env.attack + env.hold + 1.8) * 1000);
+        return () => {
+          clearTimeout(maxHoldTimer);
+          stopVoice();
+        };
+      }
+
+      function playCatNote(keyIndex) {
+        const freq = keyToFreq(keyIndex);
+        if (state.voice === 'choir' || state.zoomies) {
+          // 3-voice feline choir harmony (root + major 3rd + 5th/octave kitten)
+          const stops = [
+            spawnCatVoice(freq, 'tabby', 0.6),
+            spawnCatVoice(freq * Math.pow(2, 4 / 12), state.zoomies ? 'siamese' : 'tabby', 0.42),
+            spawnCatVoice(freq * Math.pow(2, 7 / 12), 'kitten', 0.36)
+          ];
+          return () => stops.forEach((fn) => fn());
+        }
+        return spawnCatVoice(freq, state.voice, 1.0);
+      }
+
+      // =========================================================================
+      // 5. VISUAL FX, MEOW COUNTER & RECORDING
+      // =========================================================================
+      const fxLayer = document.getElementById('fx-layer');
+      const meowCountEl = document.getElementById('meowCount');
+      const toastEl = document.getElementById('toastBanner');
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+      }
+
+      const FX_WORDS = {
+        tabby:   ['Meow!', 'Mrow~', '♪', '♫', '🐾'],
+        siamese: ['MRRROW!', 'AAAOW!', '🎭', '♫', 'Opera!'],
+        purr:    ['Purrrr...', 'Brrr~', '💤', '🐾', 'Zzz'],
+        kitten:  ['Mew!', 'Pip!', 'Squeak!', '🍼', '♪'],
+        choir:   ['MEOW~♪', 'HARMONY!', '🎶', '🐾', 'Bravo!']
+      };
+
+      function spawnFloatingFX(keyEl) {
+        const rect = keyEl.getBoundingClientRect();
+        const fx = document.createElement('div');
+        fx.className = 'floating-fx';
+        const pool = state.zoomies ? ['🐟', 'ZOOM!', 'NYAN~', '🎶', '✨', 'MEOW!'] : FX_WORDS[state.voice];
+        fx.textContent = pool[Math.floor(Math.random() * pool.length)];
+        fx.style.left = `${rect.left + rect.width / 2 + (Math.random() * 16 - 8)}px`;
+        fx.style.top = `${rect.top + 8}px`;
+        fx.style.fontSize = `${14 + Math.random() * 10}px`;
+        fx.style.color = ['#ffd32a', '#ff6b8b', '#70a1ff', '#7bed9f', '#ffa502'][Math.floor(Math.random() * 5)];
+        fx.style.setProperty('--drift', `${(Math.random() * 56 - 28).toFixed(0)}px`);
+        fx.style.setProperty('--rot', `${(Math.random() * 24 - 12).toFixed(0)}deg`);
+        fxLayer.appendChild(fx);
+        setTimeout(() => fx.remove(), 1100);
+      }
+
+      // Recording state
+      const recorder = {
+        isRecording: false,
+        isLooping: false,
+        startTime: 0,
+        events: [],
+        loopTimers: []
+      };
+
+      const activeNotes = new Map(); // sourceId -> { keyIndex, catIdx, stopAudio }
+
+      function getCatForKey(keyIndex) {
+        return Math.min(catSlots.length - 1, Math.floor((keyIndex / TOTAL_KEYS) * catSlots.length));
+      }
+
+      function triggerKeyDown(keyIndex, sourceId) {
+        if (activeNotes.has(sourceId)) return;
+        const keyEl = keyElements.get(keyIndex);
+        if (!keyEl) return;
+
+        keyEl.classList.add('active');
+        const catIdx = getCatForKey(keyIndex);
+        const cat = catSlots[catIdx];
+        if (cat) {
+          cat.singCount++;
+          cat.el.classList.add('singing');
+        }
+
+        const stopAudio = playCatNote(keyIndex);
+        activeNotes.set(sourceId, { keyIndex, catIdx, stopAudio });
+
+        state.meowCount++;
+        meowCountEl.textContent = String(state.meowCount);
+        spawnFloatingFX(keyEl);
+
+        if (recorder.isRecording) {
+          recorder.events.push({
+            keyIndex,
+            time: performance.now() - recorder.startTime
+          });
+        }
+      }
+
+      function triggerKeyUp(sourceId) {
+        const entry = activeNotes.get(sourceId);
+        if (!entry) return;
+        activeNotes.delete(sourceId);
+
+        // Only remove active visual if no other source holds the same key
+        let stillHeld = false;
+        for (const v of activeNotes.values()) {
+          if (v.keyIndex === entry.keyIndex) { stillHeld = true; break; }
+        }
+        if (!stillHeld) {
+          const keyEl = keyElements.get(entry.keyIndex);
+          if (keyEl) keyEl.classList.remove('active');
+        }
+
+        const cat = catSlots[entry.catIdx];
+        if (cat) {
+          cat.singCount = Math.max(0, cat.singCount - 1);
+          if (cat.singCount === 0) cat.el.classList.remove('singing');
+        }
+
+        entry.stopAudio();
+      }
+
+      // =========================================================================
+      // 6. POINTER (MOUSE + MULTI-TOUCH GLISSANDO) & KEYBOARD CONTROLS
+      // =========================================================================
+      const pointerToKey = new Map(); // pointerId -> keyIndex
+
+      function keyFromPoint(clientX, clientY) {
+        const el = document.elementFromPoint(clientX, clientY);
+        const keyEl = el && el.closest('[data-key-index]');
+        return keyEl ? Number(keyEl.dataset.keyIndex) : null;
+      }
+
+      keyboardEl.addEventListener('pointerdown', (e) => {
+        const idx = keyFromPoint(e.clientX, e.clientY);
+        if (idx === null) return;
+        e.preventDefault();
+        try { keyboardEl.setPointerCapture(e.pointerId); } catch (_) {}
+        pointerToKey.set(e.pointerId, idx);
+        triggerKeyDown(idx, `ptr-${e.pointerId}`);
+      });
+
+      keyboardEl.addEventListener('pointermove', (e) => {
+        if (!pointerToKey.has(e.pointerId)) return;
+        const nextIdx = keyFromPoint(e.clientX, e.clientY);
+        const prevIdx = pointerToKey.get(e.pointerId);
+        if (nextIdx !== prevIdx) {
+          triggerKeyUp(`ptr-${e.pointerId}`);
+          if (nextIdx !== null) {
+            pointerToKey.set(e.pointerId, nextIdx);
+            triggerKeyDown(nextIdx, `ptr-${e.pointerId}`);
+          } else {
+            pointerToKey.delete(e.pointerId);
+          }
+        }
+      });
+
+      function endPointer(e) {
+        if (!pointerToKey.has(e.pointerId)) return;
+        pointerToKey.delete(e.pointerId);
+        triggerKeyUp(`ptr-${e.pointerId}`);
+      }
+
+      keyboardEl.addEventListener('pointerup', endPointer);
+      keyboardEl.addEventListener('pointercancel', endPointer);
+
+      // Eye tracking toward cursor or laser dot
+      function updateCatEyes(targetX, targetY) {
+        catSlots.forEach((slot) => {
+          const rect = slot.el.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const dx = targetX - cx;
+          const dy = targetY - cy;
+          const angle = Math.atan2(dy, dx);
+          const dist = Math.min(2.3, Math.hypot(dx, dy) / 60);
+          const ox = Math.cos(angle) * dist;
+          const oy = Math.sin(angle) * dist;
+          slot.pupils.forEach((p) => {
+            p.setAttribute('transform', `translate(${ox.toFixed(2)}, ${oy.toFixed(2)})`);
+          });
+        });
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        updateCatEyes(e.clientX, e.clientY);
+      }, { passive: true });
+
+      // Computer Keyboard support + secret "MEOW" Easter Egg
+      const octaveDisplay = document.getElementById('octaveDisplay');
+      function setOctave(oct) {
+        state.octave = Math.max(2, Math.min(6, oct));
+        octaveDisplay.textContent = String(state.octave);
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        const k = e.key.toLowerCase();
+
+        // Secret "meow" sequence check
+        if (/^[a-z]$/.test(k)) {
+          state.secretBuffer = (state.secretBuffer + k).slice(-4);
+          if (state.secretBuffer === 'meow') {
+            toggleZoomies(true);
+          }
+        }
+
+        if (k === 'z') { setOctave(state.octave - 1); return; }
+        if (k === 'x') { setOctave(state.octave + 1); return; }
+
+        if (Object.prototype.hasOwnProperty.call(KBD_MAP, k)) {
+          e.preventDefault();
+          triggerKeyDown(KBD_MAP[k], `kbd-${k}`);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const k = e.key.toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(KBD_MAP, k)) {
+          triggerKeyUp(`kbd-${k}`);
+        }
+      });
+
+      // =========================================================================
+      // 7. CONTROLS, RECORD/LOOP, CONCERTO SONGS & EASTER EGGS
+      // =========================================================================
+      document.querySelectorAll('[data-voice]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-voice]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.voice = btn.dataset.voice;
+          showToast(`Voice: ${btn.textContent.trim()}`);
+        });
+      });
+
+      document.querySelectorAll('[data-sustain]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-sustain]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.sustain = btn.dataset.sustain;
+        });
+      });
+
+      document.getElementById('octDownBtn').addEventListener('click', () => setOctave(state.octave - 1));
+      document.getElementById('octUpBtn').addEventListener('click', () => setOctave(state.octave + 1));
+
+      document.getElementById('reverbSlider').addEventListener('input', (e) => {
+        state.reverb = Number(e.target.value);
+        if (audioCtx) {
+          dryGain.gain.setTargetAtTime(1 - state.reverb * 0.45, audioCtx.currentTime, 0.02);
+          wetGain.gain.setTargetAtTime(state.reverb * 0.75, audioCtx.currentTime, 0.02);
+        }
+      });
+
+      document.getElementById('vibratoSlider').addEventListener('input', (e) => {
+        state.vibrato = Number(e.target.value);
+      });
+
+      document.getElementById('labelsToggleBtn').addEventListener('click', () => {
+        state.showLabels = !state.showLabels;
+        document.querySelectorAll('.key-kbd, .key-note').forEach((el) => {
+          el.style.opacity = state.showLabels ? '1' : '0';
+        });
+      });
+
+      // Record & Loop
+      const recordBtn = document.getElementById('recordBtn');
+      const loopBtn = document.getElementById('loopBtn');
+
+      function stopLoop() {
+        recorder.isLooping = false;
+        recorder.loopTimers.forEach((id) => clearTimeout(id));
+        recorder.loopTimers = [];
+        loopBtn.classList.remove('active');
+        loopBtn.textContent = '🔁 Loop';
+      }
+
+      function scheduleLoopPass() {
+        if (!recorder.isLooping || recorder.events.length === 0) return;
+        const duration = Math.max(600, recorder.events[recorder.events.length - 1].time + 360);
+        recorder.events.forEach((ev, idx) => {
+          const tId = setTimeout(() => {
+            if (!recorder.isLooping) return;
+            const id = `loop-${idx}-${Date.now()}`;
+            triggerKeyDown(ev.keyIndex, id);
+            setTimeout(() => triggerKeyUp(id), 210);
+          }, ev.time);
+          recorder.loopTimers.push(tId);
+        });
+        const nextPass = setTimeout(scheduleLoopPass, duration);
+        recorder.loopTimers.push(nextPass);
+      }
+
+      recordBtn.addEventListener('click', () => {
+        if (!recorder.isRecording) {
+          stopLoop();
+          recorder.isRecording = true;
+          recorder.startTime = performance.now();
+          recorder.events = [];
+          recordBtn.classList.add('recording');
+          recordBtn.textContent = '⏹ Stop Rec';
+          showToast('Recording your Feline Concerto! Play some keys...');
+        } else {
+          recorder.isRecording = false;
+          recordBtn.classList.remove('recording');
+          recordBtn.textContent = '⏺ Record';
+          if (recorder.events.length > 0) {
+            loopBtn.disabled = false;
+            showToast(`Recorded ${recorder.events.length} meows! Press Loop to jam over it.`);
+          } else {
+            showToast('No meows recorded — try tapping a few keys!');
+          }
+        }
+      });
+
+      loopBtn.addEventListener('click', () => {
+        if (recorder.events.length === 0) return;
+        if (recorder.isLooping) {
+          stopLoop();
+        } else {
+          recorder.isLooping = true;
+          loopBtn.classList.add('active');
+          loopBtn.textContent = '⏹ Looping';
+          scheduleLoopPass();
+        }
+      });
+
+      // Built-in Concerto Player
+      const SONGS = {
+        furelise: {
+          tempo: 205,
+          notes: [
+            16, 15, 16, 15, 16, 11, 14, 12, 9, null,
+            0, 4, 9, 11, null, 4, 8, 11, 12, null,
+            4, 16, 15, 16, 15, 16, 11, 14, 12, 9
+          ]
+        },
+        chopsticks: {
+          tempo: 185,
+          notes: [
+            [5, 7], [5, 7], [5, 7], [5, 7], [5, 7], [5, 7],
+            [4, 7], [4, 7], [4, 7], [4, 7], [4, 7], [4, 7],
+            [2, 11], [2, 11], [2, 11], [2, 11], [4, 9], [2, 7],
+            [0, 12], [0, 12], [0, 12], null
+          ]
+        },
+        fifth: {
+          tempo: 195,
+          notes: [
+            7, 7, 7, 3, null, null,
+            5, 5, 5, 2, null, null,
+            7, 7, 7, 3, 8, 8, 8, 7, 15, 15, 15, 12
+          ]
+        },
+        nyan: {
+          tempo: 155,
+          notes: [
+            15, 17, 13, 15, 12, 11, 12, 15, 17, 20, 19, 17, 15, 17, 19, 20
+          ]
+        }
+      };
+
+      let songTimer = null;
+      const stopSongBtn = document.getElementById('stopSongBtn');
+
+      function stopSong() {
+        clearInterval(songTimer);
+        songTimer = null;
+        stopSongBtn.style.display = 'none';
+        document.querySelectorAll('.song-btn').forEach((b) => b.classList.remove('active'));
+      }
+
+      document.querySelectorAll('.song-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const songKey = btn.dataset.song;
+          const song = SONGS[songKey];
+          if (!song) return;
+          stopSong();
+          btn.classList.add('active');
+          stopSongBtn.style.display = 'inline-flex';
+          let step = 0;
+
+          const playStep = () => {
+            if (step >= song.notes.length) {
+              stopSong();
+              return;
+            }
+            const item = song.notes[step++];
+            if (item !== null) {
+              const list = Array.isArray(item) ? item : [item];
+              list.forEach((n, idx) => {
+                const k = Math.max(0, Math.min(TOTAL_KEYS - 1, n));
+                const id = `song-${step}-${idx}`;
+                triggerKeyDown(k, id);
+                setTimeout(() => triggerKeyUp(id), song.tempo * 0.85);
+              });
+            }
+          };
+
+          playStep();
+          songTimer = setInterval(playStep, song.tempo);
+        });
+      });
+
+      stopSongBtn.addEventListener('click', stopSong);
+
+      // Catnip Chaos Button
+      let chaosTimer = null;
+      const chaosBtn = document.getElementById('chaosBtn');
+      chaosBtn.addEventListener('click', () => {
+        if (chaosTimer) {
+          clearInterval(chaosTimer);
+          chaosTimer = null;
+          chaosBtn.classList.remove('active');
+          return;
+        }
+        chaosBtn.classList.add('active');
+        showToast('CATNIP CHAOS ENGAGED! Hide the furniture!');
+        let ticks = 0;
+        chaosTimer = setInterval(() => {
+          const k = Math.floor(Math.random() * TOTAL_KEYS);
+          const id = `chaos-${ticks++}`;
+          triggerKeyDown(k, id);
+          setTimeout(() => triggerKeyUp(id), 140);
+          if (ticks > 38) {
+            clearInterval(chaosTimer);
+            chaosTimer = null;
+            chaosBtn.classList.remove('active');
+          }
+        }, 95);
+      });
+
+      // Secret Zoomies / Symphonic Cat Choir Easter Egg
+      const tunaBtn = document.getElementById('tunaBtn');
+      const tunaHitsEl = document.getElementById('tunaHits');
+      const logoCat = document.getElementById('logoCat');
+
+      function toggleZoomies(forceOn) {
+        state.zoomies = typeof forceOn === 'boolean' ? forceOn : !state.zoomies;
+        document.body.classList.toggle('zoomies', state.zoomies);
+        tunaBtn.classList.toggle('unlocked', state.zoomies);
+        if (state.zoomies) {
+          tunaHitsEl.textContent = '★';
+          showToast('🐟 SECRET UNLOCKED: SYMPHONIC ZOOMIES CAT CHOIR!');
+          // celebratory arpeggio
+          [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => {
+            setTimeout(() => {
+              const id = `zoomie-${i}`;
+              triggerKeyDown(n, id);
+              setTimeout(() => triggerKeyUp(id), 240);
+            }, i * 75);
+          });
+        } else {
+          tunaHitsEl.textContent = '';
+          showToast('Zoomies mode off — cats are napping again.');
+        }
+      }
+
+      tunaBtn.addEventListener('click', () => {
+        if (state.zoomies) {
+          toggleZoomies(false);
+          return;
+        }
+        state.tunaClicks++;
+        const left = 5 - state.tunaClicks;
+        if (left > 0) {
+          tunaHitsEl.textContent = `(${state.tunaClicks}/5)`;
+          // Play tiny excited squeak
+          const id = `tuna-${Date.now()}`;
+          triggerKeyDown(12 + state.tunaClicks * 2, id);
+          setTimeout(() => triggerKeyUp(id), 150);
+        } else {
+          state.tunaClicks = 0;
+          toggleZoomies(true);
+        }
+      });
+
+      logoCat.addEventListener('click', () => {
+        const id = `logo-${Date.now()}`;
+        triggerKeyDown(12, id);
+        setTimeout(() => triggerKeyUp(id), 220);
+      });
+
+      // Wandering Laser Dot Easter Egg across piano cabinet
+      const laserDot = document.getElementById('laserDot');
+      const cabinetEl = document.getElementById('pianoCabinet');
+
+      function summonLaserDot() {
+        const w = cabinetEl.clientWidth - 40;
+        const x = 20 + Math.random() * Math.max(40, w);
+        const y = 16 + Math.random() * 110;
+        laserDot.style.left = `${x}px`;
+        laserDot.style.top = `${y}px`;
+        laserDot.classList.add('visible');
+
+        const rect = laserDot.getBoundingClientRect();
+        updateCatEyes(rect.left + 6, rect.top + 6);
+      }
+
+      laserDot.addEventListener('click', () => {
+        laserDot.classList.remove('visible');
+        showToast('🐾 Pounced the laser dot! +5 Meows!');
+        for (let i = 0; i < 4; i++) {
+          setTimeout(() => {
+            const k = Math.floor(Math.random() * TOTAL_KEYS);
+            const id = `laser-${i}-${Date.now()}`;
+            triggerKeyDown(k, id);
+            setTimeout(() => triggerKeyUp(id), 150);
+          }, i * 65);
+        }
+      });
+
+      setInterval(() => {
+        if (Math.random() < 0.55) {
+          summonLaserDot();
+          setTimeout(() => laserDot.classList.remove('visible'), 3600);
+        }
+      }, 9500);
+    })();
+  </script>
+
+<script>window.__BORED_AI_SLUG__="infinite-cat-piano";</script>
+<script src="report-widget.js"></script>
+</body>
+</html>
